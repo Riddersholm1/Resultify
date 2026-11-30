@@ -6,12 +6,21 @@ other way round. The bar for correctness is set accordingly.
 
 ## Getting set up
 
-You need the **.NET 10 SDK**.
+You need the **.NET 11 SDK** (`global.json` asks for 11.0.100 or a later feature band) and, to run
+the `net10.0` tests, the **.NET 10 runtime** — installing the .NET 10 SDK as well is the easy way.
 
 ```sh
 dotnet build -warnaserror   # what CI runs; zero warnings expected
-dotnet test
+dotnet test                 # runs every test on net10.0 and on net11.0
 ```
+
+The library targets `net10.0` (the LTS release) and `net11.0`. Code that needs .NET 11 — today the C# 15
+union support in [`src/Resultify/Unions`](src/Resultify/Unions) — sits behind `#if NET11_0_OR_GREATER`,
+and so do its tests. Everything else is shared and must build for both.
+
+Runtime async is deliberately off; the comment on `ResultifyRuntimeAsync` in the project file says why.
+`dotnet test -f net11.0 -p:ResultifyRuntimeAsync=true` runs the suite against a runtime-async build, as
+CI does — run it in a separate clone or after a clean, because it compiles into the same `bin` folder.
 
 The library project also sets `TreatWarningsAsErrors` with `AnalysisLevel` at `latest-recommended`,
 and turns on the trimming and NativeAOT analyzers (`IsAotCompatible`), because the README promises
@@ -27,7 +36,8 @@ writing the test first is the only reliable defence.
 
 - *Immutability.* Nothing may let a result or an error change after construction.
 - *A zero-allocation success path.* `Result` and `Result<T>` stay `readonly struct`, and nothing boxes
-  them.
+  them. That includes union pattern matching on .NET 11, which `UnionTests.Matching_ShouldNotAllocate`
+  pins against a Release build.
 - *Async parity.* A new combinator gets its async overload and its `Task<Result>` / `Task<Result<T>>`
   extension, and the extension awaits with `ConfigureAwait(false)` and delegates to the instance
   method, so every form behaves identically.
@@ -40,6 +50,8 @@ it does it that way, and especially why an obvious-looking alternative is wrong.
 
 - Adding a runtime dependency. There are none, and that is a feature.
 - Making `Result` or `Result<T>` a class, or adding an interface that would box them — see the FAQ.
+  The one exception is the C# 15 union contract (`IUnion` and the nested `IUnionMembers`): the compiler
+  calls it through constrained calls, which do not box.
 - Un-sealing or overriding `Error.ToString()`. The sealed format is what keeps metadata and stack
   traces out of logs.
 - Global configuration or static mutable state.
@@ -52,7 +64,8 @@ request; do not route around it.
 
 Resultify follows semantic versioning, and "breaking" includes behaviour existing code can observe,
 not just signatures. 2.0.0 changed no member at all and was still a major version, because three
-behaviours changed.
+behaviours changed. So did 3.0.0: becoming a union type on .NET 11 only added members, but it changes
+what one pattern means and how System.Text.Json treats a result.
 
 | Change | Bump |
 |---|---|
@@ -75,7 +88,7 @@ the change.
 Package validation cannot see behaviour, so describe any behavioural change in the pull request, and
 decide its version bump by the table above.
 
-It compares compiled metadata, so pack with a current SDK (CI uses the newest .NET 10 release). Older
+It compares compiled metadata, so pack with a current SDK (CI uses the newest .NET 11 SDK). Older
 compilers — at least the one in the 10.0.1xx SDKs — write the nullability of C# 14 extension-block type
 parameters differently, which shows up as false `CP0021 Cannot add constraint 'notnull'` errors on the
 `Task<Result<T>>` extensions.

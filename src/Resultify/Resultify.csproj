@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<TargetFramework>net10.0</TargetFramework>
+		<!--
+			net10.0 stays because .NET 10 is the LTS release; dropping it would strand every consumer still on
+			it. net11.0 adds what only the .NET 11 runtime can offer: Result and Result<TValue> become C# 15
+			union types (see Unions/), which needs UnionAttribute and IUnion from the .NET 11 base library.
+		-->
+		<TargetFrameworks>net10.0;net11.0</TargetFrameworks>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
@@ -25,13 +30,13 @@
 			version from the tag instead. It must not drop below PackageValidationBaselineVersion: package
 			validation rejects an assembly version lower than the baseline's (CP0003).
 		-->
-		<Version>2.0.0</Version>
+		<Version>3.0.0</Version>
 		<Authors>Jesper Bruhn Riddersholm</Authors>
 		<Company>Jesper Bruhn Riddersholm</Company>
 		<Product>Resultify</Product>
 		<Title>Resultify</Title>
-		<Description>A modern, immutable, allocation-conscious Result pattern for .NET 10. Zero-allocation success path via readonly struct, first-class async pipelines, and a rich error model with codes, metadata, and causal chains.</Description>
-		<PackageTags>result;result-pattern;railway-oriented-programming;rop;functional;error-handling;ddd;clean-architecture;cqs</PackageTags>
+		<Description>A modern, immutable, allocation-conscious Result pattern for .NET 10 and .NET 11. Zero-allocation success path via readonly struct, first-class async pipelines, a rich error model with codes, metadata, and causal chains, and — on .NET 11 — native C# 15 union pattern matching.</Description>
+		<PackageTags>result;result-pattern;railway-oriented-programming;rop;functional;error-handling;union;discriminated-union;ddd;clean-architecture;cqs</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageProjectUrl>https://github.com/Riddersholm1/Resultify</PackageProjectUrl>
@@ -51,6 +56,32 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+		<PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100" PrivateAssets="All" />
 	</ItemGroup>
+
+	<!--
+		Runtime async (.NET 11): the runtime, rather than a compiler-generated state machine, implements
+		async methods. It is OFF in the published package on purpose, for two independent reasons:
+
+		1. It would break apps. A NuGet package ships one net11.0 assembly to every .NET 11 runtime, and
+		   Mono — which runs Blazor WebAssembly and .NET MAUI on Android and iOS — cannot execute
+		   runtime-async methods: its base library is built without them and throws "Runtime Async is not
+		   supported on this platform."
+		2. It does not pay off for this library. Measured on .NET 11.0.0 with a five-step fluent pipeline
+		   (Map, Ensure, Bind, Tap, MapAsync), it saved ~20% of allocations when the source completes
+		   synchronously but cost ~50% MORE when it truly suspends — the I/O case that matters — even with a
+		   runtime-async caller. Each fluent step receives the previous step's Task object, and bridging
+		   runtime async back to a real Task at every step costs more than the state machine it replaces.
+
+		Build with -p:ResultifyRuntimeAsync=true to compile the net11.0 assembly with it anyway, to re-measure
+		on a newer runtime or run the test suite against it. CI runs the tests that way so the code stays
+		ready should either reason go away. Packing such a build is refused, so it can never ship by mistake.
+	-->
+	<PropertyGroup Condition="'$(ResultifyRuntimeAsync)' == 'true' and '$(TargetFramework)' == 'net11.0'">
+		<Features>$(Features);runtime-async=on</Features>
+	</PropertyGroup>
+
+	<Target Name="RefuseRuntimeAsyncPack" BeforeTargets="GenerateNuspec" Condition="'$(ResultifyRuntimeAsync)' == 'true'">
+		<Error Text="This build was compiled with ResultifyRuntimeAsync=true. Runtime-async assemblies fail on Mono (Blazor WebAssembly, .NET MAUI on Android and iOS), so they must not be packed. Rebuild without the switch." />
+	</Target>
 </Project>

@@ -51,7 +51,7 @@ namespace Resultify;
 /// is observed as soon as the task is awaited.
 /// </para>
 /// </remarks>
-public readonly struct Result<TValue> : IEquatable<Result<TValue>>
+public readonly partial struct Result<TValue> : IEquatable<Result<TValue>>
 {
     private readonly IReadOnlyList<Error>? _errors;
 

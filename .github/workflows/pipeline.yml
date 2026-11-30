@@ -17,7 +17,12 @@ permissions:
   contents: read
 
 env:
-  DOTNET_VERSION: "10.0.x"
+  # The 11.0 SDK builds both target frameworks (global.json requires it). The 10.0 SDK is installed
+  # alongside it only for its runtime, which the net10.0 tests run on.
+  DOTNET_SDK_VERSION: "11.0.x"
+  DOTNET_TEST_VERSIONS: |
+    10.0.x
+    11.0.x
   DOTNET_QUALITY: "ga"
   CONFIGURATION: Release
 
@@ -51,9 +56,9 @@ jobs:
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6.0.0
+        uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-version: ${{ env.DOTNET_TEST_VERSIONS }}
           dotnet-quality: ${{ env.DOTNET_QUALITY }}
 
       - name: Restore
@@ -68,15 +73,18 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           /p:Version=${{ steps.version.outputs.VERSION }}
 
-      # Arguments after `--` are forwarded to the test application. The report and coverage options
-      # come from extensions the test project references (xunit.v3 and
-      # Microsoft.Testing.Extensions.CodeCoverage); both reports land in the test project's
-      # TestResults directory, which the globs below pick up.
+      # Runs the test project once per target framework (net10.0 and net11.0). Arguments after `--` are
+      # forwarded to each test application; the report and coverage options come from extensions the
+      # test project references (xunit.v3 and Microsoft.Testing.Extensions.CodeCoverage).
+      # No file names are passed on purpose: every run writes into the same TestResults directory, so a
+      # fixed name would let the second framework's report overwrite the first. The defaults are unique
+      # per run, and the globs below pick all of them up (the SDK also writes a merged coverage report
+      # under TestResults/merged, which the coverage glob deliberately does not descend into).
       - name: Test
         run: >
           dotnet test --no-build -c ${{ env.CONFIGURATION }} --
-          --report-xunit-trx --report-xunit-trx-filename test-results.trx
-          --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          --report-xunit-trx
+          --coverage --coverage-output-format cobertura
 
       - name: Upload test results
         if: always()
@@ -90,7 +98,7 @@ jobs:
         uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: "**/coverage.cobertura.xml"
+          files: "**/TestResults/*.cobertura.xml"
           fail_ci_if_error: false
 
       - name: Pack
@@ -114,6 +122,32 @@ jobs:
           name: nuget-symbols
           path: ./artifacts/*.snupkg
 
+  # Runtime async (.NET 11) is deliberately off in the published package — see the comment on
+  # ResultifyRuntimeAsync in src/Resultify/Resultify.csproj for why. This job compiles the library with
+  # it and runs the net11.0 tests, so the code stays ready should that decision change. It runs on its
+  # own runner and never packs, so its build cannot reach the package; and it is not a release gate.
+  runtime-async:
+    name: Test with runtime async (not shipped)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
+          dotnet-quality: ${{ env.DOTNET_QUALITY }}
+
+      - name: Test
+        run: >
+          dotnet test
+          -c ${{ env.CONFIGURATION }}
+          -f net11.0
+          -warnaserror
+          -p:ResultifyRuntimeAsync=true
+
   publish:
     name: Publish to NuGet.org
     needs: build-test-pack
@@ -128,9 +162,9 @@ jobs:
 
     steps:
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6.0.0
+        uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
           dotnet-quality: ${{ env.DOTNET_QUALITY }}
 
       - name: Download packages

@@ -72,6 +72,10 @@ public static class ResultExtensions
     public static Result<IReadOnlyList<TValue>> Merge<TValue>(this IEnumerable<Result<TValue>> results)
     {
         ArgumentNullException.ThrowIfNull(results);
+
+        // When the input's count is known without enumerating it, the value list is created at its final
+        // size; it is still only created on first success, so an all-failed merge never allocates it.
+        int capacity = results.TryGetNonEnumeratedCount(out int count) ? count : 0;
         List<TValue>? values = null;
         List<Error>? errors = null;
 
@@ -89,7 +93,7 @@ public static class ResultExtensions
                 continue; // already failing; ignore successful values
             }
 
-            (values ??= []).Add(result.Value);
+            (values ??= [with(capacity: capacity)]).Add(result.Value);
         }
 
         // Errors come from already-validated failed Results, so they need sealing but not revalidating.

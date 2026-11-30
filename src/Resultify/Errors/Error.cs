@@ -150,7 +150,11 @@ public record Error
     public Error CausedBy(IEnumerable<Error> causes)
     {
         ArgumentNullException.ThrowIfNull(causes);
-        List<Error> combined = [.. Causes];
+
+        // Room for the existing causes plus the new ones (when their count is known up front), so the
+        // list is allocated once at its final size.
+        int added = causes.TryGetNonEnumeratedCount(out int count) ? count : 0;
+        List<Error> combined = [with(capacity: Causes.Count + added), .. Causes];
         foreach (Error cause in causes)
         {
             if (cause is null)
