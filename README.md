@@ -11,7 +11,7 @@
 [![Issues](https://img.shields.io/github/issues/Riddersholm1/Resultify)](https://github.com/Riddersholm1/Resultify/issues)
 [![Release Strategy](https://img.shields.io/badge/release%20strategy-githubflow-orange)](https://githubflow.github.io)
 
-A modern, **immutable** Result pattern library for **.NET 10**.
+A modern, **immutable** Result pattern library for **.NET 10** and **.NET 11**.
 
 - Zero-allocation success path — `Result` and `Result<TValue>` are `readonly struct`
 - Immutable and thread-safe — share instances freely across threads
@@ -19,9 +19,11 @@ A modern, **immutable** Result pattern library for **.NET 10**.
 - Functional combinators — `Map`, `Bind`, `Ensure`, `Match`, `Switch`, `Tap`, `TapError`
 - First-class async — every combinator has an async overload and fluent `Task<Result<T>>` extensions
 - Multi-error support for validation aggregation
+- **C# 15 union types on .NET 11** — `switch` and `is` over `Customer` / `Failure` directly, checked for
+  exhaustiveness by the compiler, allocation-free ([details](#union-types-net-11-c-15))
 - AOT and trimming compatible
 - Zero runtime dependencies
-- .NET 10 / C# 14
+- .NET 10 (LTS) and .NET 11 / C# 14 and C# 15
 - MIT licensed
 
 ## Installation
@@ -29,6 +31,44 @@ A modern, **immutable** Result pattern library for **.NET 10**.
 ```sh
 dotnet add package Riddersholm.Resultify
 ```
+
+The package carries a `net10.0` and a `net11.0` assembly; NuGet picks the right one. Everything
+works on both, except union pattern matching, which needs the .NET 11 runtime.
+
+## Upgrading from 2.x
+
+**On .NET 10 nothing changes.** The `net10.0` assembly has the same API and behaviour as 2.0.
+
+**On .NET 11, `Result` and `Result<TValue>` are now C# 15 union types** (see
+[Union types](#union-types-net-11-c-15)). That is purely additive for code that uses the members —
+no member was removed or re-signed, and package validation checks that against 2.0 — but being a union
+changes how the compiler and the runtime see the type, in two places existing code can observe. That
+is why this is a major version.
+
+**1. A type pattern naming the result's own type no longer compiles.** Patterns on a union test its
+*case*, so the type itself is no longer a valid pattern:
+
+```csharp
+Result<int> result = GetCount();
+
+if (result is Result<int> r) { }        // 2.x: always true.  3.0 on .NET 11: CS8121
+if (result is var r) { }                // the equivalent that works everywhere
+if (result is { IsSuccess: true } r) { } // property patterns are unaffected
+```
+
+Only the pointless form breaks: `obj is Result<int> r` where `obj` is an `object`, a generic `T` or
+an interface still works, as do property (`{ IsSuccess: true }`), positional (`(true, var v, _)`) and
+empty (`{ }`) patterns, which keep binding to the result itself.
+
+**2. System.Text.Json no longer serializes results by reflection.** System.Text.Json in .NET 11
+handles union types itself and expects public single-parameter constructors, which results
+deliberately lack, so `JsonSerializer.Serialize(result)` now throws `InvalidOperationException`. It
+never worked well: 2.x dumped every public property, including `Value`, which throws on a failure.
+Map results to DTOs (or `Match` them into an HTTP response) before serializing, or register your own
+`JsonConverter` — converters still take precedence.
+
+A project that compiles with `LangVersion` 14 or lower against the `net11.0` assembly sees neither
+change: the compiler ignores the union marking.
 
 ## Upgrading from 1.x
 
@@ -223,6 +263,84 @@ var result = GetCustomer(id)
     .TapError(errors => logger.LogWarning("Lookup failed: {Errors}", errors));
 ```
 
+## Union types (.NET 11, C# 15)
+
+On .NET 11, `Result<TValue>` is a C# 15 union of `TValue` and `Failure`, and `Result` a union of
+`Success` and `Failure`. Patterns test the case directly, and the compiler checks that a `switch`
+handles both — no discard arm needed:
+
+```csharp
+IResult response = GetCustomer(id) switch
+{
+    Customer customer => TypedResults.Ok(customer),
+    Failure failure   => TypedResults.BadRequest(failure.Errors),
+};
+
+IResult deleted = DeleteCustomer(id) switch
+{
+    Success         => TypedResults.NoContent(),
+    Failure failure => TypedResults.Problem(failure.FirstError.Message),
+};
+```
+
+`Failure` carries the result's `Errors` and `FirstError`, so nested and list patterns reach into them:
+
+```csharp
+string message = result switch
+{
+    Customer customer                          => $"Hello {customer.Name}",
+    Failure { FirstError: NotFoundError }      => "No such customer",
+    Failure { Errors: [ValidationError v, ..] } => $"Invalid {v.PropertyName}",
+    Failure failure                            => failure.FirstError.Message,
+};
+```
+
+### Early return, `await` and all
+
+Combinators take lambdas, and a lambda can't `return` from your method or `await` cheaply. Union
+patterns work in ordinary statements instead. A `Failure` converts implicitly to **any** `Result` or
+`Result<T>`, so a failed step propagates across value types with a plain `return` — the error list is
+handed over, not copied:
+
+```csharp
+public async Task<Result<OrderId>> PlaceOrder(PlaceOrderCommand command, CancellationToken ct)
+{
+    Result<Customer> lookup = await FindCustomer(command.CustomerId, ct);
+    if (lookup is Failure failure)
+    {
+        return failure; // a Result<Customer> failure, returned as a Result<OrderId>
+    }
+
+    Order order = await orders.Create(lookup.Value, command, ct);
+    return order.Id;
+}
+```
+
+Use whichever reads better: the combinators and the union patterns work on the same values and mix
+freely. On an awaited pipeline, parenthesise the `await` — `(await pipeline) switch { … }` — since
+`await pipeline switch { … }` would switch on the task.
+
+### What stays the same
+
+- Property, positional and empty patterns still bind to the result itself: `{ IsSuccess: true }`,
+  `{ Value: var v }`, `(true, var v, _)` and `{ }` mean what they meant in 2.x.
+- Matching is **allocation-free**, value types included. The compiler goes through non-boxing members,
+  and `Success` and `Failure` are `readonly struct`s that wrap the result's existing error list.
+- `default(Result)` matches `Success` and `default(Result<int>)` matches `0`, as before.
+  `default(Result<Customer>)` holds no case, so it matches only `null`; a `switch` without a `null` arm
+  throws `SwitchExpressionException` for it, just as `.Value` throws. Don't hand out `default`.
+
+**Known compiler issue (SDK 11.0.100).** Inside a loop, a union `switch` can be reported as not
+handling `null` (CS8655) when the loop body *also* produces a `default` struct value — typically
+`Foo(id, default)` for a `CancellationToken`. It happens with any C# 15 union, not only Resultify's.
+Pass `CancellationToken.None` instead, move the `switch` into a helper method, or add a
+`null => throw new UnreachableException()` arm (harmless elsewhere, and true to `default` results).
+
+`Failure` and `Success` only come from matching a result; `default(Failure)` has no errors, and
+converting it into a result throws `ArgumentException`. The union contract lives on a nested
+`IUnionMembers` interface (C# 15's "member provider"), so it adds nothing to `Result`'s own members —
+`Value` stays strongly typed.
+
 ## Async pipelines
 
 Nearly every combinator is also an extension method on `Task<Result<T>>` and
@@ -397,6 +515,8 @@ Instances can be shared across threads without any synchronization:
   copy shares that one list — which is exactly why it must be unwritable.
 - Successful results share a single empty `IReadOnlyList<Error>` instance — reading
   `.Errors` on a success never allocates and is safe under concurrent readers.
+- On .NET 11, the union cases `Success` and `Failure` are `readonly struct`s as well; a
+  `Failure` shares its result's read-only error list rather than copying it.
 
 The library declares no static, mutable state and no global configuration.
 
@@ -439,11 +559,53 @@ instances that no factory validated — an uninitialised field, an array element
 
 Prefer the factory methods (`Success`, `Failure`, `Create`) and never hand out
 `default`. On the read side, `TryGetValue(out T value)` and `ValueOrDefault` are total
-— neither throws for any state, including `default`.
+— neither throws for any state, including `default`. As a union on .NET 11, a
+`default(Result<string>)` matches only the `null` pattern.
 
 **Why no `IResult` interface?**
 An interface would box the struct, defeating the zero-allocation goal.
-Pattern-match or use generics constrained to the concrete types instead.
+Pattern-match or use generics constrained to the concrete types instead. (On .NET 11 the
+results do implement the runtime's `IUnion`, so union-aware code can read their case as
+an `object` — that boxes too, which is why the compiler's own pattern matching avoids it.)
+
+**Do I still need this library now that C# 15 has union types?**
+Unions give you the *shape*, not the *behaviour*. `public union Result<T>(T, Error);` is
+a type that is either a `T` or an `Error`, with exhaustive `switch`es over it — and that
+is all. Everything else in this README you would write and maintain yourself:
+
+- the combinators (`Map`, `Bind`, `Ensure`, `Tap`, `TapError`, `Match`, `Switch`) and
+  their async and fluent `Task<Result<T>>` forms;
+- `Try` / `TryAsync`, including the rule that cancellation is never swallowed;
+- the error model — codes, metadata, causal chains, the built-in error types and one
+  stable log format;
+- multi-error failures, `Merge` and validation aggregation;
+- the guarantee that a success never carries `null`.
+
+It would also cost you the zero-allocation success path: a `union` declaration stores
+its case in an `object` field, so `Result<int>` would box every successful value.
+
+So unions *supplement* the library rather than replace it. On .NET 11 Resultify's results
+**are** unions, so you get both: the language's native, exhaustive pattern matching and
+early `return`, and the library's behaviour — on the same values, without boxing.
+
+**Does Resultify use .NET 11's runtime async?**
+Not in the published package, for two independent reasons:
+
+1. **It would break apps.** A package ships one `net11.0` assembly to every .NET 11
+   runtime, and Mono — which runs Blazor WebAssembly and .NET MAUI on Android and iOS —
+   cannot execute runtime-async methods ("Runtime Async is not supported on this
+   platform"). Microsoft builds Mono's own base library without it for that reason.
+2. **It doesn't pay off for this library.** In a five-step fluent pipeline it saved ~20%
+   of allocations when the source completed synchronously, but cost ~50% more when it
+   truly suspended — the I/O case that matters. Each fluent step is handed the previous
+   step's `Task`, and bridging back to a real `Task` at every step outweighs the state
+   machine it replaces.
+
+Your own code can still opt into runtime async (`<Features>runtime-async=on</Features>`);
+it interoperates with Resultify as-is. CI also runs the whole test suite against a
+runtime-async build of the library, so it is ready should either reason go away. To
+measure it yourself, build with `-p:ResultifyRuntimeAsync=true` (packing such a build is
+refused).
 
 **Can I use this with FluentValidation?**
 Yes. Collect `ValidationFailure` results into `ValidationError` instances

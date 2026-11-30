@@ -47,7 +47,10 @@ internal static class ResultHelper
     internal static IReadOnlyList<Error> ValidateErrors(IEnumerable<Error> errors)
     {
         ArgumentNullException.ThrowIfNull(errors);
-        List<Error> list = [];
+
+        // Size the list up front when the count is known without enumerating (arrays, lists, collection
+        // expressions), so copying the caller's errors never has to grow and re-copy the buffer.
+        List<Error> list = [with(capacity: errors.TryGetNonEnumeratedCount(out int count) ? count : 0)];
         foreach (Error error in errors)
         {
             if (error is null)

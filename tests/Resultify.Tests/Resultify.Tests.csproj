@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- Match the library: every test runs against both assemblies the package ships. -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
@@ -20,7 +21,7 @@
       when it is started directly, and it is what makes the extension options below available.
       IsTestingPlatformApplication is already true by default (xunit.v3.core.mtp-v2.props), which is
       what lets `dotnet test` discover this project; the VSTest target refuses to run such a project
-      on the .NET 10 SDK, so global.json opts the repository into the MTP `dotnet test` experience.
+      on the .NET 10 and later SDKs, so global.json opts the repository into the MTP `dotnet test` experience.
     -->
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
   </PropertyGroup>
