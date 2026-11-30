@@ -140,13 +140,23 @@ jobs:
           dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
           dotnet-quality: ${{ env.DOTNET_QUALITY }}
 
-      - name: Test
+      # Build and test are separate steps, as in the main job: on the Microsoft.Testing.Platform
+      # `dotnet test`, -warnaserror is not an MSBuild switch but is forwarded to the test application,
+      # which rejects it as an unknown option (exit code 5).
+      - name: Build
         run: >
-          dotnet test
+          dotnet build
           -c ${{ env.CONFIGURATION }}
           -f net11.0
           -warnaserror
           -p:ResultifyRuntimeAsync=true
+
+      - name: Test
+        run: >
+          dotnet test
+          --no-build
+          -c ${{ env.CONFIGURATION }}
+          -f net11.0
 
   publish:
     name: Publish to NuGet.org
