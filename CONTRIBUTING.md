@@ -79,7 +79,7 @@ A major version gets an *Upgrading from N.x* section in the README, as 2.0 did.
 
 `EnablePackageValidation` and `PackageValidationBaselineVersion` in
 [`src/Resultify/Resultify.csproj`](src/Resultify/Resultify.csproj) make every `dotnet pack` download that
-published release (today `2.0.0`) and compare the new package with it. Removing or changing a published
+published release (today `3.0.0`) and compare the new package with it. Removing or changing a published
 member fails the pack with `CP0002` and similar errors, naming the member. A major release is the one
 place to accept a break: pack once with `-p:ApiCompatGenerateSuppressionFile=true`, which writes the
 accepted differences to a `CompatibilitySuppressions.xml` next to the project, and commit that file with
