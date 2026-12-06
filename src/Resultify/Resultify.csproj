@@ -30,7 +30,7 @@
 			version from the tag instead. It must not drop below PackageValidationBaselineVersion: package
 			validation rejects an assembly version lower than the baseline's (CP0003).
 		-->
-		<Version>3.0.0</Version>
+		<Version>3.0.1</Version>
 		<Authors>Jesper Bruhn Riddersholm</Authors>
 		<Company>Jesper Bruhn Riddersholm</Company>
 		<Product>Resultify</Product>
@@ -39,6 +39,8 @@
 		<PackageTags>result;result-pattern;railway-oriented-programming;rop;functional;error-handling;union;discriminated-union;ddd;clean-architecture;cqs</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageIcon>icon.png</PackageIcon>
+		<PackageReleaseNotes>See the CHANGELOG for this release: https://github.com/Riddersholm1/Resultify/blob/main/CHANGELOG.md</PackageReleaseNotes>
 		<PackageProjectUrl>https://github.com/Riddersholm1/Resultify</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/Riddersholm1/Resultify</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
@@ -53,6 +55,7 @@
 	<ItemGroup>
 		<None Include="..\..\README.md" Pack="true" PackagePath="\" />
 		<None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+		<None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" />
 	</ItemGroup>
 
 	<ItemGroup>
