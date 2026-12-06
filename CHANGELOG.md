@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.1] — 2026-12-06
+
+No change to the library: this release ships the new package page and icon to nuget.org.
+
+### Added
+
+- A package icon, in the same style as the other Riddersholm packages.
+
+### Changed
+
+- The README is a short overview, which is also the nuget.org package page. Reference material moved
+  to [docs/](docs/), the former FAQ to [docs/design-decisions.md](docs/design-decisions.md), and the
+  upgrade guides into this changelog.
+- The package's release notes link to this changelog.
+
 ## [3.0.0] — 2026-11-30
 
 The package targets `net10.0` and `net11.0`. **On .NET 10 nothing changes**: the `net10.0` assembly has
@@ -105,7 +120,8 @@ collection: `result.Errors.ToArray()`.
 
 The first release in this repository.
 
-[Unreleased]: https://github.com/Riddersholm1/Resultify/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/Riddersholm1/Resultify/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/Riddersholm1/Resultify/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/Riddersholm1/Resultify/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/Riddersholm1/Resultify/compare/v1.0.3...v2.0.0
 [1.0.3]: https://github.com/Riddersholm1/Resultify/releases/tag/v1.0.3
