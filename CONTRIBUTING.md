@@ -32,7 +32,7 @@ both. A warning is a build failure, not a suggestion.
 one that demonstrably fails first. A test that asserts the wrong behaviour is worse than no test, and
 writing the test first is the only reliable defence.
 
-**Keep the guarantees the README makes.** In particular:
+**Keep the documented guarantees.** In particular:
 
 - *Immutability.* Nothing may let a result or an error change after construction.
 - *A zero-allocation success path.* `Result` and `Result<T>` stay `readonly struct`, and nothing boxes
@@ -49,7 +49,8 @@ it does it that way, and especially why an obvious-looking alternative is wrong.
 ## Things that will be pushed back on
 
 - Adding a runtime dependency. There are none, and that is a feature.
-- Making `Result` or `Result<T>` a class, or adding an interface that would box them — see the FAQ.
+- Making `Result` or `Result<T>` a class, or adding an interface that would box them — see
+  [docs/design-decisions.md](docs/design-decisions.md).
   The one exception is the C# 15 union contract (`IUnion` and the nested `IUnionMembers`): the compiler
   calls it through constrained calls, which do not box.
 - Un-sealing or overriding `Error.ToString()`. The sealed format is what keeps metadata and stack
@@ -60,7 +61,7 @@ it does it that way, and especially why an obvious-looking alternative is wrong.
 If your change contradicts one of these, that is fine — but argue the decision in the issue or pull
 request; do not route around it.
 
-## Versioning
+## Versioning and breaking changes
 
 Resultify follows semantic versioning, and "breaking" includes behaviour existing code can observe,
 not just signatures. 2.0.0 changed no member at all and was still a major version, because three
@@ -73,7 +74,8 @@ what one pattern means and how System.Text.Json treats a result.
 | A new public member | minor |
 | Removing or re-signing a member, or changing observable behaviour — an output format, an exception thrown, what a cast allows | **major** |
 
-A major version gets an *Upgrading from N.x* section in the README, as 2.0 did.
+Record every user-visible change under `Unreleased` in [CHANGELOG.md](CHANGELOG.md). A major version
+also gets an *Upgrading from N.x* section there, as 2.0 and 3.0 did.
 
 ### Breaking-change check
 
@@ -105,12 +107,12 @@ Riddersholm.Money:
 
 1. Set `<Version>` in [`src/Resultify/Resultify.csproj`](src/Resultify/Resultify.csproj) to the version
    you are releasing and merge that to `main`. It is the version local builds and pull-request builds
-   get; the release itself takes its version from the tag.
+   get; the release itself takes its version from the tag. In the same change, move the `Unreleased`
+   entries in [CHANGELOG.md](CHANGELOG.md) under a heading for the version, dated today.
 2. Tag the merge commit — `git tag v2.1.0 && git push origin v2.1.0`.
 3. **Publish a GitHub Release for that tag.** This is what triggers the publish job in
-   [`pipeline.yml`](.github/workflows/pipeline.yml); the tag alone does nothing. There is no CHANGELOG
-   file, so the release notes are the record of what changed. Tick *Set as a pre-release* for an
-   `-rc`/`-beta` version.
+   [`pipeline.yml`](.github/workflows/pipeline.yml); the tag alone does nothing. Use the changelog
+   entry as the release notes, and tick *Set as a pre-release* for an `-rc`/`-beta` version.
 4. Once a stable release is on nuget.org, raise `PackageValidationBaselineVersion` to it.
 
 The release run builds with `-warnaserror`, runs the tests and packs (with package validation) before
@@ -131,12 +133,12 @@ up; for reference, the nuget.org policy (*your profile → Trusted Publishing*) 
 | Workflow file | `pipeline.yml` |
 | Environment | *(empty)* |
 
-The repository **variable** `NUGET_USER` (Settings → Secrets and variables → Actions → *Variables*)
-holds the nuget.org profile name that owns the policy. Renaming or moving `pipeline.yml` breaks the
-match until the policy is updated.
+### Repository settings
 
-The optional **`CODECOV_TOKEN`** secret enables the coverage upload; the step never fails the build
-without it.
+- **`NUGET_USER`** variable (Settings → Secrets and variables → Actions → *Variables*) — the nuget.org
+  profile name that owns the policy. Renaming or moving `pipeline.yml` breaks the match until the
+  policy is updated.
+- **`CODECOV_TOKEN`** secret — enables the coverage upload. The step never fails the build without it.
 
 ## Reporting a security issue
 

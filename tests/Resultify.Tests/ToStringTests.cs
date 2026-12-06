@@ -90,7 +90,7 @@ public sealed class ErrorToStringTests
         Assert.Contains("25", error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Mirrors the "Custom error types" example in the README.</summary>
+    /// <summary>Mirrors the "Custom error types" example in docs/errors.md.</summary>
     private sealed record InsufficientFundsError : Error
     {
         public InsufficientFundsError(decimal required, decimal available)
