@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 2.x | ✅ |
-| 1.x | ❌ — upgrade to 2.x; see [Upgrading from 1.x](README.md#upgrading-from-1x) |
+| 3.x | ✅ |
+| < 3.0 | ❌ — upgrade to 3.x; see the upgrade guides in the [changelog](CHANGELOG.md) |
 
 Fixes ship as a patch release of the latest version.
 
@@ -27,7 +27,7 @@ welcome:
 
 - **A result that reports the wrong outcome.** Any way, through the public API, to get a result that
   was built as a failure to report `IsSuccess`, or the reverse. The documented exception is
-  `default(Result<T>)`, covered in the README's FAQ.
+  `default(Result<T>)`, covered in [docs/design-decisions.md](docs/design-decisions.md).
 - **Mutation after construction.** Any way to change a `Result`, `Result<T>` or `Error` after it was
   created. Results are structs, so every copy shares the same error list; 2.0.0 closed one such path,
   casting `Errors` back to `Error[]` and writing through it.

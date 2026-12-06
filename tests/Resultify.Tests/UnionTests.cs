@@ -402,7 +402,7 @@ public sealed class UnionTests
         // and expects public single-parameter constructors, which Result deliberately does not have. Before
         // 3.0 it serialized every public property instead — including Value, which throws on a failure.
         // Register a JsonConverter (it takes precedence) or map results to DTOs. If this starts passing a
-        // future runtime has changed the rules, and the README's upgrade notes need revisiting.
+        // future runtime has changed the rules, and the 3.0.0 upgrade notes in CHANGELOG.md need revisiting.
         Assert.Throws<InvalidOperationException>(() => JsonSerializer.Serialize(Result<int>.Success(1)));
     }
 }

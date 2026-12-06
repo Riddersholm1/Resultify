@@ -150,7 +150,7 @@ public sealed class SharedEmptyErrorListTests
 }
 
 /// <summary>
-/// The README states instances may be shared across threads without synchronisation. These exercise
+/// docs/design-decisions.md states instances may be shared across threads without synchronisation. These exercise
 /// concurrent readers over one shared failure to back that claim.
 /// </summary>
 public sealed class ConcurrentReaderTests
