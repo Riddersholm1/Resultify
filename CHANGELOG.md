@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Asking a result about its errors no longer allocates.** `HasError`, `HasErrorCode` and `HasException`
+  allocated 48 to 80 bytes per call, even on a success, against the promise of an allocation-free
+  success path. `Ensure(predicate, string)` allocated its error before running the predicate; it now
+  does so only when the predicate fails.
+
+### Changed
+
+- `Try` and `TryAsync` let an `OperationCanceledException` pass through an exception filter instead of
+  catching and rethrowing it, so a debugger stops where the cancellation was thrown.
+- Documentation corrected where it differed from the behaviour, which has not changed: `BindAsync` and
+  `MatchAsync` can throw synchronously where other async members return a faulted task, `Ensure` has no
+  asynchronous form, `HasErrorCode(null)` is `false` rather than an `ArgumentNullException`, and
+  `HasException` does not look into `Causes`.
+- Microsoft.SourceLink.GitHub is no longer referenced; the SDK bundles it.
+
 ## [3.0.1] — 2026-12-06
 
 No change to the library: this release ships the new package page and icon to nuget.org.

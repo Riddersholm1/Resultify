@@ -26,10 +26,12 @@ namespace Resultify;
 /// well defined rather than a trap.
 /// </para>
 /// <para>
-/// Every member rejects null arguments with <see cref="ArgumentNullException"/>. On the
-/// <c>async</c> members that rejection surfaces as a faulted task rather than a synchronous throw,
-/// because they are compiled state machines; the exception and parameter name are the same, and it
-/// is observed as soon as the task is awaited.
+/// Null arguments are rejected with <see cref="ArgumentNullException"/>, except by <c>HasErrorCode</c>,
+/// where null matches nothing. On most members that return a task, that rejection, like an exception
+/// from your callback, surfaces as a faulted task and is observed when you await it. <c>BindAsync</c>
+/// and <c>MatchAsync</c> differ: they return your callback's own task rather than wrapping it, so
+/// whatever is thrown before that task exists is thrown synchronously. If you await the call directly,
+/// you will not see a difference.
 /// </para>
 /// </remarks>
 public readonly partial struct Result : IEquatable<Result>
@@ -256,7 +258,7 @@ public readonly partial struct Result : IEquatable<Result>
     /// propagates and replaces the original.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is null.</exception>
-    /// <exception cref="OperationCanceledException">Rethrown as-is when the action is cancelled.</exception>
+    /// <exception cref="OperationCanceledException">Propagates as-is when the action is cancelled.</exception>
     public static Result Try(Action action, Func<Exception, Error>? exceptionHandler = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -265,11 +267,7 @@ public readonly partial struct Result : IEquatable<Result>
             action();
             return Success();
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Failure(exceptionHandler?.Invoke(ex) ?? new ExceptionalError(ex));
         }
@@ -284,7 +282,7 @@ public readonly partial struct Result : IEquatable<Result>
     /// <returns>A success if <paramref name="action"/> completed; otherwise a failure.</returns>
     /// <inheritdoc cref="Try(Action, Func{Exception, Error})" path="/remarks"/>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="action"/> is null.</exception>
-    /// <exception cref="OperationCanceledException">Rethrown as-is when the action is cancelled.</exception>
+    /// <exception cref="OperationCanceledException">Propagates as-is when the action is cancelled.</exception>
     public static async Task<Result> TryAsync(Func<Task> action, Func<Exception, Error>? exceptionHandler = null)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -293,11 +291,7 @@ public readonly partial struct Result : IEquatable<Result>
             await action().ConfigureAwait(false);
             return Success();
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Failure(exceptionHandler?.Invoke(ex) ?? new ExceptionalError(ex));
         }
@@ -315,7 +309,7 @@ public readonly partial struct Result : IEquatable<Result>
     /// </returns>
     /// <inheritdoc cref="Try(Action, Func{Exception, Error})" path="/remarks"/>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="func"/> is null.</exception>
-    /// <exception cref="OperationCanceledException">Rethrown as-is when the function is cancelled.</exception>
+    /// <exception cref="OperationCanceledException">Propagates as-is when the function is cancelled.</exception>
     public static Result Try(Func<Result> func, Func<Exception, Error>? exceptionHandler = null)
     {
         ArgumentNullException.ThrowIfNull(func);
@@ -323,11 +317,7 @@ public readonly partial struct Result : IEquatable<Result>
         {
             return func();
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Failure(exceptionHandler?.Invoke(ex) ?? new ExceptionalError(ex));
         }
@@ -344,7 +334,7 @@ public readonly partial struct Result : IEquatable<Result>
     /// </returns>
     /// <inheritdoc cref="Try(Action, Func{Exception, Error})" path="/remarks"/>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="func"/> is null.</exception>
-    /// <exception cref="OperationCanceledException">Rethrown as-is when the function is cancelled.</exception>
+    /// <exception cref="OperationCanceledException">Propagates as-is when the function is cancelled.</exception>
     public static async Task<Result> TryAsync(Func<Task<Result>> func, Func<Exception, Error>? exceptionHandler = null)
     {
         ArgumentNullException.ThrowIfNull(func);
@@ -352,11 +342,7 @@ public readonly partial struct Result : IEquatable<Result>
         {
             return await func().ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return Failure(exceptionHandler?.Invoke(ex) ?? new ExceptionalError(ex));
         }
@@ -524,8 +510,13 @@ public readonly partial struct Result : IEquatable<Result>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
     public Result Ensure(Func<bool> predicate, string errorMessage)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
         ArgumentNullException.ThrowIfNull(errorMessage);
-        return Ensure(predicate, new Error(errorMessage));
+
+        // Not Ensure(predicate, new Error(errorMessage)): that allocates the error on every success.
+        return IsFailure || predicate()
+            ? this
+            : Failure(errorMessage);
     }
 
     /// <summary>Executes <paramref name="onSuccess"/> or <paramref name="onFailure"/> and returns the produced value.</summary>
@@ -623,7 +614,7 @@ public readonly partial struct Result : IEquatable<Result>
     /// <typeparam name="TError">The error type to look for. Subtypes count as matches.</typeparam>
     /// <returns>True when at least one error is a <typeparamref name="TError"/>; false on a success.</returns>
     public bool HasError<TError>() where TError : Error =>
-        Errors.OfType<TError>().Any();
+        ResultHelper.HasError<TError>(Errors);
 
     /// <summary>Check if the result contains an error of the specified type matching a predicate.</summary>
     /// <typeparam name="TError">The error type to look for. Subtypes count as matches.</typeparam>
@@ -631,19 +622,26 @@ public readonly partial struct Result : IEquatable<Result>
     /// <returns>True when at least one <typeparamref name="TError"/> satisfies <paramref name="predicate"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> is null.</exception>
     public bool HasError<TError>(Func<TError, bool> predicate) where TError : Error =>
-        Errors.OfType<TError>().Any(predicate);
+        ResultHelper.HasError(Errors, predicate);
 
     /// <summary>Check if the result contains an error with the specified code.</summary>
-    /// <param name="code">The exact, case-sensitive <see cref="Error.Code"/> to look for.</param>
+    /// <param name="code">
+    /// The exact, case-sensitive <see cref="Error.Code"/> to look for. Null is allowed and matches nothing,
+    /// because no error has a null code.
+    /// </param>
     /// <returns>True when at least one error carries that code; false on a success.</returns>
     public bool HasErrorCode(string code) =>
-        Errors.Any(e => e.Code == code);
+        ResultHelper.HasErrorCode(Errors, code);
 
-    /// <summary>Check if any error in the result was caused by a specific exception type.</summary>
+    /// <summary>Check if any error in the result wraps a specific exception type.</summary>
+    /// <remarks>
+    /// Looks at the result's own errors, not at their <see cref="Error.Causes"/>: an exception attached
+    /// with <see cref="Error.CausedBy(Exception)"/> is a detail of an error, not an error of the result.
+    /// </remarks>
     /// <typeparam name="TException">The exception type to look for. Subtypes count as matches.</typeparam>
     /// <returns>True when an <see cref="ExceptionalError"/> wraps a <typeparamref name="TException"/>.</returns>
     public bool HasException<TException>() where TException : Exception =>
-        Errors.OfType<ExceptionalError>().Any(e => e.Exception is TException);
+        ResultHelper.HasException<TException>(Errors);
 
     // ───────────────────- Implicit conversions ───────────────────- //
 

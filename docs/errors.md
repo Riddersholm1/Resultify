@@ -86,6 +86,8 @@ if (result.HasErrorCode("Customer.NotFound"))                         // by code
 if (result.HasException<TimeoutException>())                          // wrapped exception
 ```
 
+These look at the result's own errors, not at each error's `Causes`. None of them allocates.
+
 ## Logging
 
 `Error.ToString()` renders as `[Code] Message`, with ` (caused by: …)` appended when the

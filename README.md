@@ -22,7 +22,7 @@ Result<OrderId> result = await GetCustomer(id)
 - **Immutable and thread-safe** — share instances freely across threads.
 - **Rich errors** — machine-readable codes, structured metadata and causal chains.
 - **Functional combinators** — `Map`, `Bind`, `Ensure`, `Match`, `Switch`, `Tap`, `TapError`, `Try`, `Merge`.
-- **First-class async** — every combinator has an async overload and a fluent `Task<Result<T>>` extension.
+- **First-class async** — async overloads of the combinators, and fluent extensions on `Task<Result<T>>`.
 - **C# 15 union types on .NET 11** — exhaustive `switch` over `TValue` / `Failure`, allocation-free.
 - **AOT- and trim-compatible**, with zero dependencies.
 
