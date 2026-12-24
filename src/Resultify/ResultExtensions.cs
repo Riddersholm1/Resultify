@@ -23,8 +23,7 @@ namespace Resultify;
 /// same as the synchronous form. Every continuation uses <c>ConfigureAwait(false)</c>.
 /// </para>
 /// <para>
-/// The mirror is deliberately not exhaustive. Three instance members have no task-based counterpart:
-/// <see cref="Result.Ensure(Func{bool}, string)"/> (use the <see cref="Error"/> or factory overload),
+/// The mirror is deliberately not exhaustive. Two instance members have no task-based counterpart:
 /// <see cref="Result.ToResult{TValue}(TValue)"/> and <see cref="Result{TValue}.ToResult()"/>.
 /// Await the pipeline and call the instance method for those:
 /// <c>(await pipeline).ToResult()</c>.
@@ -219,6 +218,45 @@ public static class ResultExtensions
 
             Result<TValue> result = await resultTask.ConfigureAwait(false);
             return result.Ensure(predicate, errorFactory);
+        }
+
+        /// <summary>Async Ensure over an async Result pipeline.</summary>
+        /// <param name="predicate">The asynchronous gate, given the value on success.</param>
+        /// <param name="error">The error to fail with when the gate rejects the value.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="error"/> is null.</exception>
+        public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, Error error)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result<TValue> result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, error).ConfigureAwait(false);
+        }
+
+        /// <summary>Async Ensure over an async Result pipeline with string error.</summary>
+        /// <param name="predicate">The asynchronous gate, given the value on success.</param>
+        /// <param name="errorMessage">The message to fail with when the gate rejects the value.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
+        public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, string errorMessage)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result<TValue> result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, errorMessage).ConfigureAwait(false);
+        }
+
+        /// <summary>Async Ensure over an async Result pipeline with a lazy error factory.</summary>
+        /// <param name="predicate">The asynchronous gate, given the value on success.</param>
+        /// <param name="errorFactory">Produces the error from the value. Invoked only when the gate fails.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="errorFactory"/> is null.</exception>
+        public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, Func<TValue, Error> errorFactory)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result<TValue> result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, errorFactory).ConfigureAwait(false);
         }
 
         /// <summary>Match over an async Result pipeline.</summary>
@@ -535,6 +573,19 @@ public static class ResultExtensions
             return result.Ensure(predicate, error);
         }
 
+        /// <summary>Ensure over an async non-generic Result pipeline with string error.</summary>
+        /// <param name="predicate">The gate. Invoked only when the awaited result is successful.</param>
+        /// <param name="errorMessage">The message to fail with when the gate returns false.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
+        public async Task<Result> Ensure(Func<bool> predicate, string errorMessage)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result result = await resultTask.ConfigureAwait(false);
+            return result.Ensure(predicate, errorMessage);
+        }
+
         /// <summary>Ensure over an async non-generic Result pipeline with a lazy error factory.</summary>
         /// <param name="predicate">The gate. Invoked only when the awaited result is successful.</param>
         /// <param name="errorFactory">Produces the error. Invoked only when the gate fails.</param>
@@ -546,6 +597,45 @@ public static class ResultExtensions
 
             Result result = await resultTask.ConfigureAwait(false);
             return result.Ensure(predicate, errorFactory);
+        }
+
+        /// <summary>Async Ensure over an async non-generic Result pipeline.</summary>
+        /// <param name="predicate">The asynchronous gate. Invoked only when the awaited result is successful.</param>
+        /// <param name="error">The error to fail with when the gate answers false.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="error"/> is null.</exception>
+        public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, Error error)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, error).ConfigureAwait(false);
+        }
+
+        /// <summary>Async Ensure over an async non-generic Result pipeline with string error.</summary>
+        /// <param name="predicate">The asynchronous gate. Invoked only when the awaited result is successful.</param>
+        /// <param name="errorMessage">The message to fail with when the gate answers false.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
+        public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, string errorMessage)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, errorMessage).ConfigureAwait(false);
+        }
+
+        /// <summary>Async Ensure over an async non-generic Result pipeline with a lazy error factory.</summary>
+        /// <param name="predicate">The asynchronous gate. Invoked only when the awaited result is successful.</param>
+        /// <param name="errorFactory">Produces the error. Invoked only when the gate fails.</param>
+        /// <returns>The gated result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the task, <paramref name="predicate"/> or <paramref name="errorFactory"/> is null.</exception>
+        public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, Func<Error> errorFactory)
+        {
+            ArgumentNullException.ThrowIfNull(resultTask);
+
+            Result result = await resultTask.ConfigureAwait(false);
+            return await result.EnsureAsync(predicate, errorFactory).ConfigureAwait(false);
         }
 
         /// <summary>Switch over an async non-generic Result pipeline.</summary>

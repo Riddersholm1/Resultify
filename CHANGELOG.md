@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`EnsureAsync`**, for a check that has to wait, such as a database lookup. `Ensure` was the only
+  combinator without an async form. It is on `Result`, `Result<T>` and their `Task` pipelines, and takes
+  an `Error`, a message or an error factory, as `Ensure` does. If you wrote your own `EnsureAsync`
+  extension, delete it when you upgrade: on a pipeline the two can be ambiguous (CS0121), and on a result
+  the library's method is now the one that gets called.
+- `Ensure(predicate, string)` on `Task<Result>`, the one `Ensure` overload the pipelines lacked.
+
 ### Fixed
 
 - **Asking a result about its errors no longer allocates.** `HasError`, `HasErrorCode` and `HasException`
@@ -19,9 +28,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Try` and `TryAsync` let an `OperationCanceledException` pass through an exception filter instead of
   catching and rethrowing it, so a debugger stops where the cancellation was thrown.
 - Documentation corrected where it differed from the behaviour, which has not changed: `BindAsync` and
-  `MatchAsync` can throw synchronously where other async members return a faulted task, `Ensure` has no
-  asynchronous form, `HasErrorCode(null)` is `false` rather than an `ArgumentNullException`, and
-  `HasException` does not look into `Causes`.
+  `MatchAsync` can throw synchronously where other async members return a faulted task,
+  `HasErrorCode(null)` is `false` rather than an `ArgumentNullException`, and `HasException` does not
+  look into `Causes`.
 - Microsoft.SourceLink.GitHub is no longer referenced; the SDK bundles it.
 
 ## [3.0.1] — 2026-12-06

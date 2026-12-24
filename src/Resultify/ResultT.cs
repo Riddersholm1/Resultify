@@ -611,6 +611,51 @@ public readonly partial struct Result<TValue> : IEquatable<Result<TValue>>
             : Failure(errorFactory(Value));
     }
 
+    /// <summary>Async <see cref="Ensure(Func{TValue, bool}, Error)"/>.</summary>
+    /// <param name="predicate">The asynchronous gate, given the value. Invoked only when this result is successful.</param>
+    /// <param name="error">The error to fail with when <paramref name="predicate"/> answers false.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise a failure carrying <paramref name="error"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="error"/> is null.</exception>
+    /// <inheritdoc cref="Map{TNew}" path="/exception[@cref='T:System.InvalidOperationException']"/>
+    public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, Error error)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(error);
+        return IsFailure || await predicate(Value).ConfigureAwait(false)
+            ? this
+            : Failure(error);
+    }
+
+    /// <summary>Async <see cref="Ensure(Func{TValue, bool}, string)"/>.</summary>
+    /// <param name="predicate">The asynchronous gate, given the value. Invoked only when this result is successful.</param>
+    /// <param name="errorMessage">The message to fail with when <paramref name="predicate"/> answers false.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise a failure.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
+    /// <inheritdoc cref="Map{TNew}" path="/exception[@cref='T:System.InvalidOperationException']"/>
+    public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, string errorMessage)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorMessage);
+        return IsFailure || await predicate(Value).ConfigureAwait(false)
+            ? this
+            : Failure(errorMessage);
+    }
+
+    /// <summary>Async <see cref="Ensure(Func{TValue, bool}, Func{TValue, Error})"/>.</summary>
+    /// <param name="predicate">The asynchronous gate, given the value. Invoked only when this result is successful.</param>
+    /// <param name="errorFactory">Produces the error from the value. Invoked only when the gate fails.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise the produced failure.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="errorFactory"/> is null.</exception>
+    /// <inheritdoc cref="Map{TNew}" path="/exception[@cref='T:System.InvalidOperationException']"/>
+    public async Task<Result<TValue>> EnsureAsync(Func<TValue, Task<bool>> predicate, Func<TValue, Error> errorFactory)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
+        return IsFailure || await predicate(Value).ConfigureAwait(false)
+            ? this
+            : Failure(errorFactory(Value));
+    }
+
     /// <summary>Pattern match: execute one of two functions depending on success/failure.</summary>
     /// <typeparam name="TOut">The type both branches produce.</typeparam>
     /// <param name="onSuccess">Invoked with the value when this result is successful.</param>
