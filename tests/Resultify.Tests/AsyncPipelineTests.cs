@@ -415,6 +415,13 @@ public sealed class NonGenericAsyncPipelineTests
     }
 
     [Fact]
+    public async Task Ensure_WithMessage_ShouldGate()
+    {
+        Assert.True((await Success().Ensure(() => true, "gated")).IsSuccess);
+        Assert.Equal("gated", (await Success().Ensure(() => false, "gated")).FirstError.Message);
+    }
+
+    [Fact]
     public async Task Ensure_WithLazyFactory_ShouldGate()
     {
         var factoryCalls = 0;

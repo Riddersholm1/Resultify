@@ -519,6 +519,48 @@ public readonly partial struct Result : IEquatable<Result>
             : Failure(errorMessage);
     }
 
+    /// <summary>Async <see cref="Ensure(Func{bool}, Error)"/>.</summary>
+    /// <param name="predicate">The asynchronous gate. Invoked only when this result is successful.</param>
+    /// <param name="error">The error to fail with when <paramref name="predicate"/> answers false.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise a failure carrying <paramref name="error"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="error"/> is null.</exception>
+    public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, Error error)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(error);
+        return IsFailure || await predicate().ConfigureAwait(false)
+            ? this
+            : Failure(error);
+    }
+
+    /// <summary>Async <see cref="Ensure(Func{bool}, string)"/>.</summary>
+    /// <param name="predicate">The asynchronous gate. Invoked only when this result is successful.</param>
+    /// <param name="errorMessage">The message to fail with when <paramref name="predicate"/> answers false.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise a failure.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="errorMessage"/> is null.</exception>
+    public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, string errorMessage)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorMessage);
+        return IsFailure || await predicate().ConfigureAwait(false)
+            ? this
+            : Failure(errorMessage);
+    }
+
+    /// <summary>Async <see cref="Ensure(Func{bool}, Func{Error})"/>.</summary>
+    /// <param name="predicate">The asynchronous gate. Invoked only when this result is successful.</param>
+    /// <param name="errorFactory">Produces the error. Invoked only when the gate fails.</param>
+    /// <returns>This result when the gate passes or it had already failed; otherwise the produced failure.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> or <paramref name="errorFactory"/> is null.</exception>
+    public async Task<Result> EnsureAsync(Func<Task<bool>> predicate, Func<Error> errorFactory)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(errorFactory);
+        return IsFailure || await predicate().ConfigureAwait(false)
+            ? this
+            : Failure(errorFactory());
+    }
+
     /// <summary>Executes <paramref name="onSuccess"/> or <paramref name="onFailure"/> and returns the produced value.</summary>
     /// <typeparam name="TOut">The type both branches produce.</typeparam>
     /// <param name="onSuccess">Invoked when this result is successful.</param>

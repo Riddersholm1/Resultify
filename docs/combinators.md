@@ -41,6 +41,16 @@ Result<int> result = Result<int>.Success(age)
     .Ensure(a => a <= 150, "Age seems unrealistic");
 ```
 
+When the check has to wait for something, such as a database, use `EnsureAsync`:
+
+```csharp
+Result<Customer> result = await Validate(command)
+    .EnsureAsync(c => IsEmailFreeAsync(c.Email), CustomerErrors.EmailTaken);
+```
+
+Both take the error as an `Error`, a message, or a factory that runs only when the check fails. An
+exception from the check is not turned into a failure; only `Try` and `TryAsync` do that.
+
 ## Match — collapse into a value
 
 ```csharp

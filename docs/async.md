@@ -15,13 +15,11 @@ Result<OrderId> result = await GetCustomerAsync(id)
 
 Each helper awaits the antecedent task and delegates to the instance method of the
 same name, always with `ConfigureAwait(false)`, so behaviour matches the synchronous
-form exactly. Three gaps are worth knowing:
+form exactly. Two gaps are worth knowing:
 
-- **Three instance members have no task-based counterpart**: `Ensure(predicate, string)`
-  on `Task<Result>`, `ToResult<T>(value)` on `Task<Result>`, and `ToResult()` on
-  `Task<Result<T>>`. Await first: `(await pipeline).ToResult()`.
-- **`Ensure` takes a synchronous predicate only.** For an asynchronous check, use `BindAsync`:
-  `.BindAsync(async c => await IsActiveAsync(c) ? Result.Success(c) : CustomerErrors.Inactive)`.
+- **Two instance members have no task-based counterpart**: `ToResult<T>(value)` on
+  `Task<Result>`, and `ToResult()` on `Task<Result<T>>`. Await first:
+  `(await pipeline).ToResult()`.
 - **On a `Task<Result<T>>` receiver, members that need an explicit type argument can't
   be called fluently.** The extension block contributes its own type parameter and C#
   won't infer only some of them, so `pipeline.HasError<ValidationError>()` fails to
