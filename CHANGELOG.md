@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.1.0] — 2026-12-24
+
 ### Added
 
 - **`EnsureAsync`**, for a check that has to wait, such as a database lookup. `Ensure` was the only
@@ -146,7 +148,8 @@ collection: `result.Errors.ToArray()`.
 
 The first release in this repository.
 
-[Unreleased]: https://github.com/Riddersholm1/Resultify/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/Riddersholm1/Resultify/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/Riddersholm1/Resultify/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/Riddersholm1/Resultify/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/Riddersholm1/Resultify/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/Riddersholm1/Resultify/compare/v1.0.3...v2.0.0
