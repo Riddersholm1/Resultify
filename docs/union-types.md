@@ -65,7 +65,7 @@ freely. On an awaited pipeline, parenthesise the `await` — `(await pipeline) s
   `default(Result<Customer>)` holds no case, so it matches only `null`; a `switch` without a `null` arm
   throws `SwitchExpressionException` for it, just as `.Value` throws. Don't hand out `default`.
 
-**Known compiler issue (SDK 11.0.100).** Inside a loop, a union `switch` can be reported as not
+**Known compiler issue (SDK 11.0.100 and 11.0.101).** Inside a loop, a union `switch` can be reported as not
 handling `null` (CS8655) when the loop body *also* produces a `default` struct value — typically
 `Foo(id, default)` for a `CancellationToken`. It happens with any C# 15 union, not only Resultify's.
 Pass `CancellationToken.None` instead, move the `switch` into a helper method, or add a

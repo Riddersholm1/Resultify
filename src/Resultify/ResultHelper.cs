@@ -66,6 +66,68 @@ internal static class ResultHelper
             : Seal([.. list]);
     }
 
+    // The error queries behind HasError, HasErrorCode and HasException. Plain loops rather than LINQ:
+    // OfType(...).Any() allocates its iterator before it looks at the list, so asking a *successful*
+    // result about its errors allocated, on the path this library promises is free.
+
+    /// <summary>Whether any error is a <typeparamref name="TError"/>.</summary>
+    internal static bool HasError<TError>(IReadOnlyList<Error> errors) where TError : Error
+    {
+        for (int i = 0; i < errors.Count; i++)
+        {
+            if (errors[i] is TError)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether any error is a <typeparamref name="TError"/> that satisfies <paramref name="predicate"/>.</summary>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="predicate"/> is null.</exception>
+    internal static bool HasError<TError>(IReadOnlyList<Error> errors, Func<TError, bool> predicate) where TError : Error
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        for (int i = 0; i < errors.Count; i++)
+        {
+            if (errors[i] is TError error && predicate(error))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether any error carries exactly this code. A null code matches nothing: no error has one.</summary>
+    internal static bool HasErrorCode(IReadOnlyList<Error> errors, string code)
+    {
+        for (int i = 0; i < errors.Count; i++)
+        {
+            if (errors[i].Code == code)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether any error wraps a <typeparamref name="TException"/>.</summary>
+    internal static bool HasException<TException>(IReadOnlyList<Error> errors) where TException : Exception
+    {
+        for (int i = 0; i < errors.Count; i++)
+        {
+            if (errors[i] is ExceptionalError { Exception: TException })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// The merge policy for <see cref="Result"/> values: the merge fails when any input failed, and
     /// carries every error from every failed input, in encounter order.
